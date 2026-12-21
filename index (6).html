@@ -1,0 +1,544 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kongruens med adjektiv</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,400&display=swap" rel="stylesheet">
+<style>
+:root{
+  --board:#E9EEEC; --panel:#F8FAF9; --ink:#1B2330; --muted:#5A6573; --line:#C9D3D0;
+  --tile:#FFFFFF; --tile-edge:#B9C4C1; --tile-ink:#1B2330;
+  --subj:#1D5FBF; --verb:#C8322B; --adv:#B07A00; --advbg:#FFF1C7; --led:#7A3FB3; --ledbg:#F0E4FB; --add:#1E8A5A;
+  --ok:#1E8A5A; --okbg:#E3F4EB; --warn:#9A5B00; --warnbg:#FFF1D6; --accent:#1D5FBF;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --board:#1A2126; --panel:#222B31; --ink:#EEF2F4; --muted:#A5B0BA; --line:#3A4750;
+    --tile:#2E3A42; --tile-edge:#11171B; --tile-ink:#F4F7F8;
+    --subj:#78A9FF; --verb:#FF7B72; --adv:#F2C14E; --advbg:#4A3C12; --led:#C39BF0; --ledbg:#3B2A4D; --add:#5DD39E;
+    --ok:#5DD39E; --okbg:#173A2A; --warn:#F2C14E; --warnbg:#3F3313; --accent:#78A9FF;
+  }
+}
+:root[data-theme="dark"]{
+  --board:#1A2126; --panel:#222B31; --ink:#EEF2F4; --muted:#A5B0BA; --line:#3A4750;
+  --tile:#2E3A42; --tile-edge:#11171B; --tile-ink:#F4F7F8;
+  --subj:#78A9FF; --verb:#FF7B72; --adv:#F2C14E; --advbg:#4A3C12; --led:#C39BF0; --ledbg:#3B2A4D; --add:#5DD39E;
+  --ok:#5DD39E; --okbg:#173A2A; --warn:#F2C14E; --warnbg:#3F3313; --accent:#78A9FF;
+}
+*{box-sizing:border-box}
+html{font-size:clamp(16px,1.2vw + 6px,25px)}
+body{margin:0;background:var(--board);color:var(--ink);font-family:"Atkinson Hyperlegible",system-ui,-apple-system,"Segoe UI",Arial,sans-serif;line-height:1.45;min-height:100vh;display:flex;flex-direction:column}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible,.tile:focus-visible,.chip:focus-visible,.opt:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
+
+header{display:flex;align-items:center;gap:1rem;padding:.7rem 1.2rem;border-bottom:2px solid var(--line);background:var(--panel);flex-wrap:wrap}
+header h1{font-size:1.05rem;margin:0;white-space:nowrap}
+nav.tabs{display:flex;gap:.3rem;flex-wrap:wrap;flex:1}
+nav.tabs button{border:0;background:transparent;padding:.35rem .7rem;border-radius:.4rem;font-size:.78rem;color:var(--muted)}
+nav.tabs button[aria-selected="true"]{background:var(--ink);color:var(--panel)}
+.tools{display:flex;gap:.3rem;flex-wrap:wrap}
+.iconbtn{border:2px solid var(--line);background:var(--panel);border-radius:.4rem;padding:.25rem .55rem;font-size:.75rem}
+
+main{flex:1;width:100%;max-width:1400px;margin:0 auto;padding:1.3rem 1.5rem 1rem}
+.instr{font-style:italic;font-size:1.05rem;margin:0 0 .2rem}
+.src{color:var(--muted);font-size:.72rem;margin:0 0 1.1rem}
+.itemhead{display:flex;align-items:baseline;gap:.8rem;margin-bottom:.5rem}
+.num{font-size:2.4rem;font-weight:700;line-height:1;min-width:1.5em}
+.note{color:var(--muted);font-size:.85rem;margin-top:.6rem}
+.lead{font-size:.95rem;max-width:44rem}
+
+/* brickor */
+.tile{position:relative;display:inline-block;font-size:1.4rem;padding:.22rem .65rem .28rem;background:var(--tile);color:var(--tile-ink);border-radius:.35rem;border:1px solid var(--tile-edge);box-shadow:0 .2rem 0 var(--tile-edge);user-select:none;-webkit-user-select:none;touch-action:none;cursor:grab;white-space:nowrap}
+.tile:active{cursor:grabbing}
+.tile.ghost{opacity:.3}
+.tile.chosen{box-shadow:0 .45rem .6rem rgba(0,0,0,.25)}
+.tile.lift{z-index:3}
+.tile.led{background:var(--ledbg);border-color:var(--led);color:var(--led);font-weight:700;cursor:default}
+.tile.gone{opacity:.35;text-decoration:line-through;text-decoration-thickness:.1em}
+.r-s{border-color:var(--subj)} .r-v{border-color:var(--verb);color:var(--verb)} .r-a{background:var(--advbg);border-color:var(--adv)}
+
+/* rader */
+.strip{position:relative;min-height:3.8rem;padding:.7rem .9rem;border-radius:.6rem;background:var(--panel);border:2px solid var(--line);display:flex;flex-wrap:wrap;align-items:center;gap:.5rem .4rem}
+.strip.empty::before{content:"Dra eller klicka orden hit";color:var(--muted);font-size:.85rem;position:absolute;left:1rem;top:1.15rem;pointer-events:none}
+.bank{min-height:3.6rem;display:flex;flex-wrap:wrap;gap:.5rem .4rem;padding:.7rem .2rem;position:relative}
+.bank.empty::before{content:"Alla ord är placerade – tryck på Kontrollera";color:var(--muted);font-size:.8rem;position:absolute;left:.2rem;top:1rem}
+.lbl{color:var(--muted);font-size:.72rem;margin-top:.8rem}
+.hsline{font-size:1.4rem;margin:.1rem 0 .5rem}
+.s2line{font-size:1.25rem;color:var(--muted);margin:0 0 1rem}
+.endmark{font-size:1.7rem;font-weight:700;order:9999}
+.buildrow{display:flex;gap:.6rem;align-items:stretch;flex-wrap:wrap}
+.buildrow .strip{flex:1;min-width:16rem}
+.bin{width:13rem;min-height:3.8rem;border:2px dashed var(--line);border-radius:.6rem;padding:.5rem .6rem;display:flex;flex-wrap:wrap;gap:.4rem;align-content:flex-start;position:relative;background:transparent}
+.bin::after{content:attr(data-hint);position:absolute;left:.6rem;right:.6rem;top:1.1rem;color:var(--muted);font-size:.72rem;pointer-events:none;text-align:center}
+.bin.full::after{content:""}
+.bin .tile{font-size:1.05rem;padding:.12rem .45rem}
+.binlbl{font-size:.72rem;color:var(--muted);margin:.8rem 0 .15rem}
+
+/* chips */
+.chips{display:flex;gap:.4rem;flex-wrap:wrap;margin:.2rem 0 1rem}
+.chip{border:2px solid var(--line);background:var(--panel);border-radius:2rem;padding:.2rem .9rem;font-size:.95rem}
+.chip[aria-pressed="true"]{border-color:var(--led);background:var(--ledbg);color:var(--led);font-weight:700}
+.chip.no{border-color:var(--verb);color:var(--verb)}
+
+.actions{display:flex;flex-wrap:wrap;gap:.5rem;margin-top:1rem}
+.btn{border:2px solid var(--ink);background:var(--panel);border-radius:.45rem;padding:.35rem .9rem;font-size:.85rem;font-weight:700}
+.btn.primary{background:var(--ink);color:var(--panel)}
+.btn.quiet{border-color:var(--line);font-weight:400}
+.btn.ready{animation:nudge 1.6s ease-in-out 2}
+@keyframes nudge{0%,100%{box-shadow:0 0 0 0 transparent}50%{box-shadow:0 0 0 .35rem var(--advbg)}}
+.feedback{margin-top:.9rem;padding:.6rem .9rem;border-radius:.45rem;font-size:.95rem;display:none}
+.feedback.show{display:block}
+.feedback.ok{background:var(--okbg);color:var(--ok)}
+.feedback.warn{background:var(--warnbg);color:var(--warn)}
+.solution{font-size:1.25rem;margin-top:.7rem;display:none}
+.solution.show{display:block}
+.solution b{color:var(--led)}
+
+/* guide på startsidan */
+.guide{background:var(--panel);border:2px solid var(--line);border-radius:.6rem;padding:.8rem 1.1rem;margin:0 0 1.3rem}
+.guide h3{margin:0 0 .5rem;font-size:.95rem}
+.guide ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:.4rem}
+.guide li{font-size:.92rem;display:flex;gap:.5rem;align-items:baseline;flex-wrap:wrap}
+.jump{border:1.5px solid var(--led);background:var(--ledbg);color:var(--led);border-radius:1rem;padding:.05rem .7rem;font-size:.85rem;font-weight:700;white-space:nowrap}
+.jump[aria-current="true"]{background:var(--led);color:var(--panel)}
+/* genomgång */
+.demo{background:var(--panel);border:2px solid var(--line);border-radius:.6rem;padding:1rem 1.1rem}
+.demo .m1{font-size:1.4rem;margin:0 0 .5rem}
+.demo .row2{display:flex;flex-wrap:wrap;gap:.5rem .4rem;align-items:center;min-height:3.4rem}
+.result{font-size:1.5rem;margin-top:.9rem;opacity:0;transition:opacity .5s}
+.result.show{opacity:1}
+.result .led{color:var(--led);font-weight:700}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(19rem,1fr));gap:.8rem;margin-top:.8rem}
+.card{background:var(--panel);border:2px solid var(--line);border-radius:.6rem;padding:.8rem 1rem}
+.card h3{margin:0 0 .1rem;font-size:1.25rem;color:var(--led)}
+.card .when{font-size:.8rem;color:var(--muted);margin-bottom:.4rem}
+.card .ex{font-size:.95rem;margin:.25rem 0}
+.card .ex b{color:var(--led)}
+.card .warnrow{font-size:.78rem;color:var(--warn);background:var(--warnbg);border-radius:.3rem;padding:.3rem .5rem;margin-top:.5rem}
+.biff{background:var(--advbg);border-left:4px solid var(--adv);border-radius:.4rem;padding:.7rem .9rem;margin:.9rem 0;font-size:.95rem}
+.biff>b:first-child{display:block;font-size:1.1rem;margin-bottom:.2rem}
+.biff .step{display:block;margin-top:.15rem}
+.cmp{display:grid;grid-template-columns:repeat(auto-fit,minmax(17rem,1fr));gap:.8rem;margin:.8rem 0}
+.cmp div{background:var(--panel);border:2px solid var(--line);border-radius:.5rem;padding:.6rem .8rem}
+.cmp h4{margin:0 0 .3rem;font-size:.8rem;color:var(--muted)}
+.cmp p{margin:.15rem 0;font-size:1.05rem}
+.cmp u{text-decoration-color:var(--adv);text-decoration-thickness:.12em;text-underline-offset:.15em}
+
+/* quiz */
+.qitem{background:var(--panel);border:2px solid var(--line);border-radius:.6rem;padding:.9rem 1.1rem;margin-bottom:.7rem}
+.qsent{font-size:1.3rem;margin:0 0 .5rem}
+.blank{display:inline-block;min-width:4.5em;border-bottom:3px solid var(--led);height:1em;vertical-align:-.1em}
+.qsent .filled{color:var(--led);font-weight:700}
+.opts{display:flex;gap:.4rem;flex-wrap:wrap}
+.opt{border:2px solid var(--line);background:var(--board);border-radius:.4rem;padding:.2rem .8rem;font-size:.95rem}
+.opt.right{border-color:var(--ok);background:var(--okbg);color:var(--ok);font-weight:700}
+.opt.wrong{border-color:var(--verb);color:var(--verb);text-decoration:line-through}
+.qwhy{font-size:.85rem;margin-top:.5rem;display:none}
+.qwhy.show{display:block}
+
+/* modal */
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.45);display:grid;place-items:center;z-index:50;padding:1rem}
+.modal[hidden]{display:none}
+.mbox{background:var(--panel);color:var(--ink);border-radius:.8rem;padding:1.3rem 1.5rem;max-width:46rem;width:100%;max-height:92vh;overflow-y:auto;box-shadow:0 1rem 3rem rgba(0,0,0,.3)}
+.mhead{display:flex;justify-content:space-between;align-items:baseline;gap:1rem;flex-wrap:wrap}
+.mbox h2{margin:0 0 .5rem;font-size:1.3rem}
+.mbox h3{font-size:.95rem;margin:1.1rem 0 .4rem}
+.pill{border:1px solid var(--line);background:var(--board);border-radius:1rem;padding:.1rem .65rem;font-size:.78rem;display:inline-block;margin:.1rem .2rem .1rem 0}
+.tipbox{border-left:4px solid var(--adv);background:var(--advbg);border-radius:.3rem;padding:.45rem .7rem;margin:.35rem 0;font-size:.85rem}
+.tipbox.good{border-color:var(--ok);background:var(--okbg)}
+.tipbox b{display:block}
+.again{border:1px solid var(--line);border-radius:.45rem;padding:.5rem .7rem;margin:.4rem 0;font-size:.85rem}
+.again .top{display:flex;justify-content:space-between;gap:.5rem;align-items:center;font-weight:700;margin-bottom:.2rem}
+.again .mine{color:var(--verb)}
+.again .right{color:var(--ok)}
+.go{border:1px solid var(--line);background:var(--panel);border-radius:.3rem;font-size:.72rem;padding:.05rem .45rem;font-weight:400}
+
+footer{display:flex;align-items:center;justify-content:center;gap:.8rem;padding:.7rem 1rem 1rem;flex-wrap:wrap}
+.navbtn{border:2px solid var(--ink);background:var(--panel);border-radius:50%;width:2.5rem;height:2.5rem;font-size:1.2rem;font-weight:700;display:grid;place-items:center}
+.navbtn:disabled{opacity:.3;cursor:default}
+.dots{display:flex;gap:.3rem;flex-wrap:wrap;justify-content:center}
+.dot{border:2px solid var(--line);background:var(--panel);border-radius:.3rem;min-width:1.8rem;height:1.8rem;font-size:.75rem;padding:0 .3rem}
+.dot[aria-current="true"]{background:var(--ink);color:var(--panel);border-color:var(--ink)}
+.dot.done{border-color:var(--ok)}
+
+@media (max-width:820px){
+  .buildrow{flex-direction:column}
+  .bin{width:100%}
+  .tile{font-size:1.15rem}
+}
+@media (prefers-reduced-motion: reduce){ *{transition:none!important;animation:none!important} }
+/* kongruens med adjektiv */
+.tipbox b{display:inline}
+.tipbox>b:first-child{display:block}
+.ftab{border-collapse:collapse;margin:1rem 0;background:var(--panel);font-size:.95rem;width:100%;max-width:44rem}
+.ftab th,.ftab td{border:1px solid var(--line);padding:.4rem .6rem;text-align:left}
+.ftab thead th{color:var(--muted);font-size:.8rem}
+.ftab tbody th{font-weight:400;color:var(--muted);font-size:.82rem}
+.ftab b{color:var(--led)}
+.fillitem .qsent{line-height:2.2}
+.cue{color:var(--muted);font-size:1rem;margin:.2rem 0 .6rem;font-style:italic}
+input.gap{font:inherit;font-size:1.15rem;color:var(--ink);background:var(--board);border:none;border-bottom:3px solid var(--led);border-radius:.3rem .3rem 0 0;padding:.05rem .4rem;margin:0 .15rem;max-width:100%}
+input.gap:focus{outline:3px solid var(--accent);outline-offset:2px}
+input.gap.right{border-bottom-color:var(--ok);background:var(--okbg);color:var(--ok);font-weight:700}
+input.gap.wrong{border-bottom-color:var(--verb);color:var(--verb)}
+.actions{display:flex;gap:.5rem;flex-wrap:wrap;margin-top:.4rem}
+</style>
+</head>
+<body>
+<header>
+  <h1>Kongruens med adjektiv</h1>
+  <nav class="tabs" id="tabs" role="tablist"></nav>
+  <div class="tools">
+    <button class="iconbtn" id="sumBtn" title="Se vad du har tränat på" style="border-color:var(--add);color:var(--add);font-weight:700">📝 Min sammanfattning</button>
+    <button class="iconbtn" id="clearAll" title="Rensa alla svar">✕ Rensa allt</button>
+    <button class="iconbtn" id="themeBtn" title="Byt ljust/mörkt">◐ Tema</button>
+    <button class="iconbtn" id="fsBtn" title="Helskärm (F)">⛶ Helskärm</button>
+  </div>
+</header>
+<main id="stage"></main>
+<div class="modal" id="modal" hidden>
+  <div class="mbox">
+    <div class="mhead"><h2>Min träning</h2><span class="note" id="mdate" style="margin:0"></span></div>
+    <div id="msum"></div>
+    <div style="display:flex;justify-content:space-between;gap:.5rem;margin-top:1.2rem;border-top:1px solid var(--line);padding-top:.8rem;flex-wrap:wrap">
+      <button class="btn quiet" id="mreset">Nollställ min träningshistorik</button>
+      <button class="btn primary" id="mclose">Stäng</button>
+    </div>
+  </div>
+</div>
+<footer id="foot"></footer>
+
+<script>
+/* ===== DATA ===== */
+/* Regler som eleven får som ledtråd och i sammanfattningen. Nyckeln = vad uppgiften tränar. */
+const TIPS={
+ ett:['Ett-ord: lägg till -t','<i>en stor bil</i> men <i>ett stor<b>t</b> hus</i>.'],
+ pl:['Plural: lägg till -a','<i>stor<b>a</b> bilar, stor<b>a</b> hus</i>. Glöm inte att substantivet också ska stå i plural.'],
+ best:['Bestämd form: adjektivet får -a','<i>den stor<b>a</b> bilen, det stor<b>a</b> huset, de stor<b>a</b> husen</i>. Substantivet får också bestämd form.'],
+ poss:['Efter min, din, sin, hans, Lisas …','Adjektivet får <b>-a</b>, men substantivet står i <b>obestämd</b> form: <i>min ny<b>a</b> cykel, sitt ljus<b>a</b> hår</i>.'],
+ pred:['Efter är, blir, var, verkar …','Adjektivet böjs efter det som det beskriver: <i>bilen är stor, huset är stor<b>t</b>, bilarna är stor<b>a</b></i>.'],
+ det:['Det är + adjektiv','Efter <i>det är</i> får adjektivet -t: <i>Det är viktig<b>t</b> att sova.</i>'],
+ liten:['liten – litet – lilla – små','<i>en liten bil, ett litet hus, den lilla bilen, små bilar, de små bilarna</i>.'],
+ gammal:['gammal – gammalt – gamla','I plural och bestämd form försvinner ett <i>m</i> och ett <i>a</i>: <i>gamla</i>. Samma med <i>enkel → enkla, vacker → vackra</i>.'],
+ d:['Adjektiv på -d','<i>-d</i> blir <i>-t</i> i ett-form: <i>stängd → stängt</i>. Efter lång vokal blir det <i>-tt</i>: <i>röd → rött, god → gott</i>.'],
+ ad:['Ord på -ad','<i>målad – målat – målade</i>, <i>förvånad – förvånat – förvånade</i>. Plural och bestämd form får <b>-e</b>, inte -a.'],
+ en:['Ord på -en','<i>egen – eget – egna</i>, <i>öppen – öppet – öppna</i>. Ett-formen slutar på -et.'],
+ tt:['Slutar redan på -t','Ingen extra ändelse i ett-form: <i>ett lätt prov, ett intressant ämne</i>. Men <i>ny → nytt, fri → fritt</i> (lång vokal) får -tt.'],
+ obojl:['Ord som inte böjs','<i>bra, kul, extra, gratis, medelålders</i> och ord på <i>-ande/-ende</i> (<i>strålande, spännande</i>) ser alltid likadana ut.'],
+ sup:['Superlativ i bestämd form','<i>den senast<b>e</b> veckan, det bäst<b>a</b> året</i>. Efter -ast blir det -e.']
+};
+
+/* Vad kan du redan? – egna meningar */
+const QUIZ=[
+ {s:['Vi bor i ett ',' hus nära skolan.'],o:['stor','stort','stora'],a:'stort',t:'ett',why:'<i>hus</i> är ett ett-ord. Då får adjektivet <b>-t</b>.'},
+ {s:['Jag har köpt två ',' tröjor.'],o:['ny','nytt','nya'],a:'nya',t:'pl',why:'Plural: adjektivet får <b>-a</b>.'},
+ {s:['Den ',' bilen är min.'],o:['röd','rött','röda'],a:'röda',t:'best',why:'Bestämd form (<i>den … bilen</i>): adjektivet får <b>-a</b>.'},
+ {s:['Vattnet är fortfarande ','.'],o:['kall','kallt','kalla'],a:'kallt',t:'pred',why:'<i>vattnet</i> är ett ett-ord. Efter <i>är</i> böjs adjektivet efter det: <b>kallt</b>.'},
+ {s:['Min ',' bror heter Ali.'],o:['liten','litet','lilla','små'],a:'lilla',t:'liten',why:'Efter <i>min</i> används bestämd form av adjektivet: <b>lilla</b>.'},
+ {s:['Det är ',' att äta frukost.'],o:['viktig','viktigt','viktiga'],a:'viktigt',t:'det',why:'Efter <i>det är</i> får adjektivet <b>-t</b>.'},
+ {s:['Alla elever blev ',' över resultatet.'],o:['förvånad','förvånat','förvånade','förvånada'],a:'förvånade',t:'ad',why:'Ord på <i>-ad</i> får <b>-e</b> i plural: <i>förvånade</i>.'},
+ {s:['Jag vill ha ett ',' rum.'],o:['egen','eget','egna'],a:'eget',t:'en',why:'Ord på <i>-en</i>: <i>egen – eget – egna</i>. <i>rum</i> är ett ett-ord.'},
+ {s:['Vi bor i ett ',' hus.'],o:['gammal','gammalt','gamla','gammla'],a:'gammalt',t:'gammal',why:'Ett-ord, obestämd form: <b>gammalt</b>.'},
+ {s:['Det var en ',' film.'],o:['spännande','spännandet','spännanda'],a:'spännande',t:'obojl',why:'Ord på <i>-ande</i> böjs inte.'}
+];
+
+/* Övningen: skriv rätt form av adjektivet (och substantivet). Egna meningar.
+   {0},{1} = luckor. a = godkända svar. */
+const OV=[
+ {t:'Familjen har köpt {0} på landet.',b:[{c:'stor, hus',a:['stort hus'],g:'ett'}]},
+ {t:'I vår klass finns det många {0} i år.',b:[{c:'ny, elev',a:['nya elever'],g:'pl'}]},
+ {t:'Den {0} startar inte längre.',b:[{c:'gammal, bil',a:['gamla bilen'],g:'gammal'}]},
+ {t:'Vattnet i sjön är fortfarande {0}.',b:[{c:'kall',a:['kallt'],g:'pred'}]},
+ {t:'Efter matchen var spelarna {0}.',b:[{c:'trött',a:['trötta'],g:'pred'}]},
+ {t:'Vi bor i {0} på tredje våningen.',b:[{c:'en, liten, lägenhet',a:['en liten lägenhet'],g:'liten'}]},
+ {t:'Min {0} börjar skolan i höst.',b:[{c:'liten, syster',a:['lilla syster'],g:'liten'}]},
+ {t:'Det var bara {0}, inget allvarligt.',b:[{c:'liten, problem',a:['små problem'],g:'liten'}]},
+ {t:'Han glömde sin {0} på bussen.',b:[{c:'ny, mobil',a:['nya mobil'],g:'poss'}]},
+ {t:'Mormor bakar {0} varje fredag.',b:[{c:'ett, god, bröd',a:['ett gott bröd'],g:'d'}]},
+ {t:'Huset är {0} i gult, men dörrarna är {1}.',b:[{c:'målad',a:['målat'],g:'ad'},{c:'röd',a:['röda'],g:'pred'}]},
+ {t:'Alla som var med blev {0} över resultatet.',b:[{c:'förvånad',a:['förvånade'],g:'ad'}]},
+ {t:'Jag vill gärna ha {0}.',b:[{c:'ett, egen, rum',a:['ett eget rum'],g:'en'}]},
+ {t:'Fönstret stod {0} hela natten.',b:[{c:'öppen',a:['öppet'],g:'en'}]},
+ {t:'I helgen hade vi {0}.',b:[{c:'strålande, väder',a:['strålande väder'],g:'obojl'}]},
+ {t:'Det är {0} att sova ordentligt före ett prov.',b:[{c:'viktig',a:['viktigt'],g:'det'}]},
+ {t:'De {0} i centrum byggdes på sjuttiotalet.',b:[{c:'hög, hus',a:['höga husen'],g:'best'}]},
+ {t:'Vi har fått {0} för vårterminen.',b:[{c:'ett, ny, schema',a:['ett nytt schema'],g:'tt'}]},
+ {t:'Den {0} har det varit kallt.',b:[{c:'senast, vecka',a:['senaste veckan'],g:'sup'}]},
+ {t:'Mina föräldrar är {0} med det {1}.',b:[{c:'nöjd',a:['nöjda'],g:'pred'},{c:'ny, kök',a:['nya köket'],g:'best'}]},
+ {t:'Barnen var {0} för den {1}.',b:[{c:'rädd',a:['rädda'],g:'pred'},{c:'stor, hund',a:['stora hunden'],g:'best'}]},
+ {t:'Biologi är {0}, tycker jag.',b:[{c:'ett, intressant, ämne',a:['ett intressant ämne'],g:'tt'}]},
+ {t:'Den {0} som bor bredvid oss har en hund.',b:[{c:'gammal, man',a:['gamla mannen','gamle mannen'],g:'gammal'}]},
+ {t:'Vi bodde på {0}, men frukosten var {1}.',b:[{c:'ett, billig, hotell',a:['ett billigt hotell'],g:'ett'},{c:'dålig',a:['dålig'],g:'pred'}]}
+];
+OV.forEach((it,i)=>it.n=i+1);
+
+const SECTIONS=[
+ {id:'l',tab:'Inledning',kind:'cards',instr:'Adjektivet ska passa ihop med substantivet – det kallas kongruens.',src:'Börja här'},
+ {id:'q',tab:'Vad kan du redan?',kind:'quiz',instr:'Välj rätt form av adjektivet!',src:'Tio meningar – du får förklaringen direkt'},
+ {id:'ov',tab:'Övningen ('+OV.length+')',kind:'fill',items:OV,instr:'Skriv rätt form av adjektivet och substantivet.',src:'Orden inom parentes ska in i luckan – i rätt form'}
+];
+
+/* ===== STATE ===== */
+let state={sec:0,idx:{},fill:{},quiz:{},done:{},log:{}};
+try{const s=JSON.parse(localStorage.getItem('adjektiv-v1')||'null'); if(s) state=Object.assign(state,s);}catch(e){}
+function save(){try{localStorage.setItem('adjektiv-v1',JSON.stringify(state));}catch(e){}}
+function rec(k){return state.log[k]||(state.log[k]={t:0,f:0,ok:0,h:0,w:[],e:{}});}
+function logTry(k,ok,wrote,tags){const r=rec(k);r.t++;if(ok){if(r.t===1&&!r.h)r.f=1;r.ok=1;}else{(tags||[]).forEach(t=>r.e[t]=(r.e[t]||0)+1);if(wrote&&!r.w.includes(wrote)&&r.w.length<4)r.w.push(wrote);}save();}
+function logShow(k){const r=rec(k);if(!r.ok){r.h=1;save();}}
+function logSeen(k){rec(k).s=1;save();}
+let leaveItem=null;
+
+const $=(s,el=document)=>el.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const norm=s=>String(s||'').toLowerCase().replace(/[.,!?;:]+$/,'').replace(/\s+/g,' ').trim();
+function el(tag,attrs={},html=''){const e=document.createElement(tag);for(const k in attrs)e.setAttribute(k,attrs[k]);if(html)e.innerHTML=html;return e;}
+function renderTabs(){
+  const t=$('#tabs');t.innerHTML='';
+  SECTIONS.forEach((s,i)=>{
+    const b=el('button',{role:'tab','aria-selected':String(i===state.sec)},esc(s.tab));
+    b.onclick=()=>{state.sec=i;save();render();};
+    t.appendChild(b);
+  });
+}
+const curIdx=()=>state.idx[SECTIONS[state.sec].id]||0;
+function setIdx(i){state.idx[SECTIONS[state.sec].id]=i;save();render();}
+function clearSection(s){
+  const pre=s.id+':';
+  for(const bag of [state.fill,state.quiz,state.done])
+    for(const k of Object.keys(bag)) if(k.startsWith(pre)) delete bag[k];
+  save();render();
+}
+function clearBtn(s){
+  const b=el('button',{class:'btn quiet',style:'margin-left:1rem'},'Rensa övningen');
+  b.onclick=()=>clearSection(s);return b;
+}
+function renderFoot(){
+  const f=$('#foot');f.innerHTML='';const s=SECTIONS[state.sec];
+  if(!s.items){if(s.kind==='quiz')f.append(clearBtn(s));return;}
+  const i=curIdx();
+  const prev=el('button',{class:'navbtn','aria-label':'Föregående'},'‹');prev.disabled=i===0;prev.onclick=()=>setIdx(i-1);
+  const next=el('button',{class:'navbtn','aria-label':'Nästa'},'›');next.disabled=i===s.items.length-1;next.onclick=()=>setIdx(i+1);
+  const dots=el('div',{class:'dots'});
+  s.items.forEach((it,j)=>{
+    const d=el('button',{class:'dot'+(state.done[s.id+':'+j]?' done':''),'aria-label':'Uppgift '+(it.n||j+1)},String(it.n||j+1));
+    if(j===i) d.setAttribute('aria-current','true');
+    d.onclick=()=>setIdx(j);dots.appendChild(d);
+  });
+  f.append(prev,dots,next,clearBtn(s));
+}
+const head=s=>`<p class="instr">${esc(s.instr)}</p><p class="src">${esc(s.src)}</p>`;
+
+/* ===== INLEDNING ===== */
+function viewCards(stage){
+  const s=SECTIONS[state.sec];
+  const C=[
+   {w:'liten',when:'Helt egen böjning.',ex:['en <b>liten</b> bil – ett <b>litet</b> hus','den <b>lilla</b> bilen – min <b>lilla</b> bror','<b>små</b> bilar – de <b>små</b> husen'],warn:''},
+   {w:'gammal, enkel, vacker',when:'I plural och bestämd form försvinner en bokstav.',ex:['en <b>gammal</b> bil – ett <b>gammalt</b> hus','<b>gamla</b> bilar – den <b>gamla</b> bilen','<b>enkla</b> frågor, <b>vackra</b> blommor'],warn:''},
+   {w:'röd, god, stängd',when:'Slutar på -d. I ett-form blir det -t eller -tt.',ex:['ett <b>rött</b> äpple, ett <b>gott</b> bröd','dörren är stängd – fönstret är <b>stängt</b>'],warn:'Lång vokal före -d ger -tt: <i>röd → rött, god → gott, bred → brett</i>.'},
+   {w:'målad, förvånad',when:'Slutar på -ad. Plural och bestämd form får -e.',ex:['huset är <b>målat</b>','husen är <b>målade</b>','alla blev <b>förvånade</b>'],warn:'Inte <i>förvånada</i>.'},
+   {w:'egen, öppen',when:'Slutar på -en.',ex:['ett <b>eget</b> rum – <b>egna</b> rum','fönstret är <b>öppet</b> – fönstren är <b>öppna</b>'],warn:''},
+   {w:'ny, lätt, intressant',when:'Ord som redan slutar på -t får ingen ändelse. Lång vokal ger -tt.',ex:['ett <b>lätt</b> prov, ett <b>intressant</b> ämne','ett <b>nytt</b> schema, ett <b>fritt</b> land'],warn:''},
+   {w:'bra, kul, spännande',when:'Böjs inte alls.',ex:['ett <b>bra</b> förslag, <b>kul</b> lekar','<b>strålande</b> väder, en <b>spännande</b> film'],warn:'Hit hör också <i>extra, gratis, medelålders</i> och alla ord på <i>-ande/-ende</i>.'}
+  ];
+  const GUIDE=[['l','Inledning','reglerna för hur adjektivet böjs.'],
+    ['q','Vad kan du redan?','ett självtest, så att du ser om du kan eller om det är svårt.'],
+    ['ov','Övningen','skriv själv rätt form i meningarna.']];
+  stage.innerHTML=head(s)+
+   `<div class="guide"><h3>Sidan har tre delar – klicka på flikarna högst upp</h3><ul>${
+     GUIDE.map(([id,namn,txt])=>`<li><button class="jump" data-to="${id}"${id==='l'?' aria-current="true"':''}>${namn}</button><span>${txt}</span></li>`).join('')
+   }</ul></div>
+   <p class="lead">Ett <b>adjektiv</b> beskriver ett substantiv: <i>en <b>stor</b> bil</i>. På svenska ändrar adjektivet form beroende på substantivet. Man säger att adjektivet <b>kongruerar</b> – det passar ihop med substantivet.</p>
+   <div class="biff" style="margin-top:1rem"><b>Tre frågor att ställa</b>
+     <span class="step">1. Är substantivet ett <b>en-ord</b> eller ett <b>ett-ord</b>?</span>
+     <span class="step">2. Är det <b>singular</b> eller <b>plural</b>?</span>
+     <span class="step">3. Är det <b>obestämd</b> eller <b>bestämd</b> form?</span></div>
+   <table class="ftab">
+     <thead><tr><th></th><th>en-ord</th><th>ett-ord</th><th>plural</th></tr></thead>
+     <tbody>
+      <tr><th>Obestämd form</th><td>en stor bil</td><td>ett stor<b>t</b> hus</td><td>stor<b>a</b> bilar</td></tr>
+      <tr><th>Bestämd form</th><td>den stor<b>a</b> bilen</td><td>det stor<b>a</b> huset</td><td>de stor<b>a</b> bilarna</td></tr>
+      <tr><th>Efter min, din, Lisas …</th><td>min stor<b>a</b> bil</td><td>mitt stor<b>a</b> hus</td><td>mina stor<b>a</b> bilar</td></tr>
+      <tr><th>Efter är, blir, verkar …</th><td>bilen är stor</td><td>huset är stor<b>t</b></td><td>bilarna är stor<b>a</b></td></tr>
+     </tbody></table>
+   <div class="cmp">
+     <div><h4>Adjektivet framför substantivet</h4><p>Jag har ett <b>nytt</b> jobb.</p><p>Den <b>nya</b> chefen är snäll.</p></div>
+     <div><h4>Adjektivet efter är, blir …</h4><p>Jobbet är <b>nytt</b>.</p><p>Cheferna är <b>snälla</b>.</p><p>Det är <b>viktigt</b> att komma i tid.</p></div>
+   </div>
+   <p class="note">Efter <i>min, din, sin, hans, Lisas</i> får adjektivet -a, men substantivet står i obestämd form: <i>min nya cykel</i> (inte <i>min nya cykeln</i>).</p>
+   <p class="lbl">Ord som böjs på sitt eget sätt</p>
+   <div class="cards">${C.map(c=>`<div class="card"><h3>${c.w}</h3><div class="when">${c.when}</div>${c.ex.map(e=>`<p class="ex">${e}</p>`).join('')}${c.warn?`<div class="warnrow">${c.warn}</div>`:''}</div>`).join('')}</div>`;
+  stage.querySelectorAll('.jump').forEach(b=>b.onclick=()=>{
+    const i=SECTIONS.findIndex(x=>x.id===b.dataset.to);
+    if(i>-1&&i!==state.sec){ state.sec=i; save(); render(); }
+  });
+  logSeen('l:0');
+}
+
+/* ===== VAD KAN DU REDAN? ===== */
+function viewQuiz(stage){
+  const s=SECTIONS[state.sec];
+  stage.innerHTML=head(s)+`<div id="qs"></div><p class="note">Du får förklaringen direkt. Ingen poäng räknas – det här är bara för att se vad du redan kan.</p>`;
+  const box=$('#qs');
+  QUIZ.forEach((q,i)=>{
+    const key='q:'+i,picked=state.quiz[key];
+    const d=el('div',{class:'qitem'});
+    const fill=picked?`<span class="filled">${esc(q.a)}</span>`:'<span class="blank"></span>';
+    d.innerHTML=`<p class="qsent">${i+1}. ${esc(q.s[0])}${fill}${esc(q.s[1])}</p>
+      <div class="opts">${q.o.map(w=>{
+        let c='opt';
+        if(picked){ if(w===q.a)c+=' right'; else if(w===picked)c+=' wrong'; }
+        return `<button class="${c}" data-w="${w}">${w}</button>`;}).join('')}</div>
+      <p class="qwhy${picked?' show':''}">${picked===q.a?'✓ Rätt. ':'Rätt svar är <b>'+esc(q.a)+'</b>. '}${q.why}</p>`;
+    d.querySelectorAll('.opt').forEach(b=>b.onclick=()=>{
+      if(state.quiz[key]) return;
+      state.quiz[key]=b.dataset.w;state.done[s.id+':'+i]=true;
+      const ok=b.dataset.w===q.a;
+      logTry(key,ok,null,ok?null:[q.t]);
+      save();viewQuiz(stage);
+    });
+    box.appendChild(d);
+  });
+}
+
+/* ===== ÖVNINGEN ===== */
+function viewFill(stage){
+  const s=SECTIONS[state.sec],i=curIdx(),it=OV[i],key='ov:'+i;
+  const st=state.fill[key]||(state.fill[key]={v:it.b.map(()=>''),r:null,show:false,hint:false});
+  const parts=it.t.split(/\{(\d)\}/);
+  let sent='';
+  parts.forEach((p,j)=>{
+    if(j%2===0){sent+=esc(p);return;}
+    const k=+p,b=it.b[k],res=st.r?st.r[k]:null;
+    const cls='gap'+(res===true?' right':res===false?' wrong':'');
+    const w=Math.max(6,Math.max(...b.a.map(x=>x.length))+2);
+    sent+=`<input class="${cls}" data-k="${k}" style="width:${w}ch" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Lucka ${k+1}: ${esc(b.c)}" value="${esc(st.show?b.a[0]:st.v[k])}"${st.show?' readonly':''}>`;
+  });
+  const cues=it.b.map(b=>esc(b.c)).join('; ');
+  const allOk=st.r&&st.r.every(x=>x===true);
+  const tags=[...new Set(it.b.map(b=>b.g))];
+  stage.innerHTML=head(s)+
+   `<div class="qitem fillitem"><p class="itemhead"><span class="num">${it.n}</span></p>
+     <p class="qsent">${sent}</p>
+     <p class="cue">(${cues})</p>
+     <div class="actions">
+       <button class="btn primary" id="chk">Rätta</button>
+       <button class="btn quiet" id="hint">Ledtråd</button>
+       <button class="btn quiet" id="show">Visa svaret</button>
+     </div>
+     <div class="feedback${st.r?' show':''} ${allOk?'ok':'warn'}" id="fb">${
+       st.r?(allOk?'✓ Rätt! '+(st.show?'':'Bra jobbat.'):'Inte riktigt. Titta på det som är rött och försök igen – eller ta en ledtråd.'):''}</div>
+     <div id="hbox"${st.hint||st.show||allOk?'':' hidden'}>${tags.map(t=>`<div class="tipbox"><b>${TIPS[t][0]}</b>${TIPS[t][1]}</div>`).join('')}</div>
+   </div>`;
+  const inputs=[...stage.querySelectorAll('input.gap')];
+  inputs.forEach(inp=>{
+    inp.oninput=()=>{st.v[+inp.dataset.k]=inp.value;inp.classList.remove('right','wrong');save();};
+    inp.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();$('#chk').click();}};
+  });
+  $('#chk').onclick=()=>{
+    if(st.show) return;
+    st.v=inputs.map(x=>x.value);
+    if(st.v.every(v=>!norm(v))){inputs[0].focus();return;}
+    st.r=it.b.map((b,k)=>b.a.some(a=>norm(a)===norm(st.v[k])));
+    const ok=st.r.every(Boolean);
+    logTry(key,ok,ok?null:st.v.join(' | '),it.b.filter((b,k)=>!st.r[k]).map(b=>b.g));
+    if(ok) state.done[key]=true;
+    save();render();
+  };
+  $('#hint').onclick=()=>{st.hint=true;save();$('#hbox').hidden=false;};
+  $('#show').onclick=()=>{st.show=true;st.r=it.b.map(()=>true);logShow(key);state.done[key]=true;save();render();};
+  const first=inputs.find(x=>!x.readOnly&&!x.classList.contains('right'));
+  if(first&&!allOk) setTimeout(()=>first.focus(),0);
+}
+const fillSentence=(it,vals)=>it.t.replace(/\{(\d)\}/g,(m,k)=>'<b>'+esc(vals[+k])+'</b>');
+
+/* ===== SAMMANFATTNING ===== */
+function buildSummary(){
+  const log=state.log,keys=Object.keys(log);
+  let h='';const trained=[];
+  const q=keys.filter(k=>k.startsWith('q:')).length,ov=keys.filter(k=>k.startsWith('ov:')&&(log[k].t||log[k].h)).length;
+  if(log['l:0']) trained.push('<span class="pill">Inledningen</span>');
+  if(q) trained.push(`<span class="pill">Vad kan du redan?: ${q} av ${QUIZ.length}</span>`);
+  if(ov) trained.push(`<span class="pill">Övningen: ${ov} av ${OV.length}</span>`);
+  h+='<h3>Det här har jag tränat på</h3>'+(q||ov?trained.join(''):'<p class="note">Du har inte börjat än – välj en flik och sätt igång!</p>');
+  if(!q&&!ov) return h;
+  const tags={};keys.forEach(k=>{const e=log[k].e||{};for(const t in e)tags[t]=(tags[t]||0)+e[t];});
+  const tl=Object.keys(tags).sort((a,b)=>tags[b]-tags[a]).filter(t=>TIPS[t]);
+  if(tl.length) h+='<h3>Det här kan jag träna mer på</h3>'+tl.map(t=>`<div class="tipbox"><b>${TIPS[t][0]}</b>${TIPS[t][1]}</div>`).join('');
+  const firstOk=keys.filter(k=>k.startsWith('ov:')&&log[k].f).length;
+  if(firstOk>=5) h+=`<h3>Det här sitter</h3><div class="tipbox good"><b>${firstOk} meningar rätt på första försöket</b>Bra! Du ser skillnad på en-ord, ett-ord, plural och bestämd form.</div>`;
+  const again=keys.filter(k=>k.startsWith('ov:')&&((log[k].w&&log[k].w.length)||log[k].h||(log[k].t&&!log[k].ok)))
+    .map(k=>({r:log[k],i:+k.split(':')[1]})).filter(x=>OV[x.i]).sort((a,b)=>a.i-b.i);
+  if(again.length){
+    h+='<h3>Mina meningar att titta på igen</h3>';
+    again.forEach(({r,i})=>{
+      const it=OV[i];
+      h+=`<div class="again"><div class="top"><span>Uppgift ${it.n}</span><button class="go" data-go="${i}">Gå till uppgiften</button></div>`;
+      (r.w||[]).forEach(w=>{h+=`<div class="mine">✗ Jag skrev: ${fillSentence(it,w.split(' | '))}</div>`;});
+      if(r.ok&&!r.h) h+=`<div class="right">✓ Rätt: ${fillSentence(it,it.b.map(b=>b.a[0]))}</div>`;
+      else h+=`<div class="note" style="margin:.2rem 0 0">${r.h?'Du tittade på svaret – prova att skriva meningen själv igen.':'Inte klar än – försök en gång till!'}</div>`;
+      h+='</div>';
+    });
+  }
+  return h;
+}
+(()=>{
+  const m=$('#modal');
+  const fill=()=>{
+    $('#msum').innerHTML=buildSummary();
+    $('#mdate').textContent=new Date().toLocaleString('sv-SE',{dateStyle:'medium',timeStyle:'short'});
+    $('#msum').querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>{
+      const i=+b.dataset.go;delete state.fill['ov:'+i];
+      state.sec=SECTIONS.findIndex(s=>s.id==='ov');state.idx.ov=i;save();m.hidden=true;render();});
+  };
+  $('#sumBtn').onclick=()=>{fill();m.hidden=false;$('#mclose').focus();};
+  $('#mclose').onclick=()=>{m.hidden=true;};
+  m.addEventListener('click',e=>{if(e.target===m)m.hidden=true;});
+  m.addEventListener('keydown',e=>{if(e.key==='Escape')m.hidden=true;e.stopPropagation();});
+  let arm=null;
+  $('#mreset').onclick=()=>{
+    const b=$('#mreset');
+    if(!arm){b.textContent='Klicka igen – historiken raderas';arm=setTimeout(()=>{arm=null;b.textContent='Nollställ min träningshistorik';},3500);return;}
+    clearTimeout(arm);arm=null;state.log={};save();b.textContent='Nollställ min träningshistorik';fill();
+  };
+})();
+
+/* ===== MAIN ===== */
+function render(){
+  if(state.sec>=SECTIONS.length||state.sec<0) state.sec=0;
+  renderTabs();
+  const s=SECTIONS[state.sec];
+  const old=$('#stage'),fresh=old.cloneNode(false);old.replaceWith(fresh);
+  ({cards:viewCards,quiz:viewQuiz,fill:viewFill})[s.kind](fresh);
+  renderFoot();
+}
+document.addEventListener('keydown',e=>{
+  if(e.target.closest('input,textarea')||!$('#modal').hidden) return;
+  const s=SECTIONS[state.sec],i=curIdx();
+  if(e.key==='ArrowRight'&&s.items&&i<s.items.length-1) setIdx(i+1);
+  else if(e.key==='ArrowLeft'&&s.items&&i>0) setIdx(i-1);
+  else if(e.key.toLowerCase()==='f'&&!e.target.closest('button')) toggleFs();
+});
+function toggleFs(){try{if(document.fullscreenElement)document.exitFullscreen();else document.documentElement.requestFullscreen();}catch(e){}}
+$('#fsBtn').onclick=toggleFs;
+let armAll=null;
+$('#clearAll').onclick=()=>{
+  const b=$('#clearAll');
+  if(!armAll){b.textContent='Klicka igen för att rensa allt';b.style.borderColor='var(--verb)';b.style.color='var(--verb)';
+    armAll=setTimeout(()=>{armAll=null;b.textContent='✕ Rensa allt';b.style.borderColor='';b.style.color='';},3500);return;}
+  clearTimeout(armAll);armAll=null;b.textContent='✕ Rensa allt';b.style.borderColor='';b.style.color='';
+  state.fill={};state.quiz={};state.done={};state.idx={};save();render();
+};
+$('#themeBtn').onclick=()=>{
+  const root=document.documentElement,cur=root.getAttribute('data-theme');
+  const dark=cur?cur==='dark':matchMedia('(prefers-color-scheme: dark)').matches;
+  root.setAttribute('data-theme',dark?'light':'dark');
+  try{localStorage.setItem('adjektiv-theme',dark?'light':'dark');}catch(e){}
+};
+try{const th=localStorage.getItem('adjektiv-theme');if(th)document.documentElement.setAttribute('data-theme',th);}catch(e){}
+render();
+</script>
+</body>
+</html>
